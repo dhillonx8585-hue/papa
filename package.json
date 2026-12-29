@@ -1,3 +1,4 @@
+
 {
   "name": "papaplayer",
   "version": "1.0.0",
@@ -6,6 +7,7 @@
     "start": "node index.js"
   },
   "dependencies": {
-    "express": "^4.21.2"
+    "express": "^4.21.2",
+    "instagram-private-api": "1.46.1"
   }
 }
