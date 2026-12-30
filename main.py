@@ -200,64 +200,123 @@ def casual_style(text):
     return " ".join(re.sub(r"[,\.?!;:।،؟]+", " ", str(text or "").lower()).split())[:280]
 
 
-def basic_reply(text):
-    s = text.casefold()
-    choose = random.choice
+# Local reply banks with per-speaker shuffle bags. No network requests.
+offline_history = {}
+OFFLINE_BANK = {
+    "voice": {
+        "hi": ["नहीं वॉइस नोट नहीं भेज सकती लेकिन यहाँ बात कर सकती हूँ", "अभी सिर्फ टेक्स्ट में बात कर सकती हूँ", "आवाज वाला फीचर नहीं है लिखकर बताओ"],
+        "en": ["nah just text for now", "voice notes arent supported but im here to chat", "not on this chat unfortunately", "text only for me haha", "nope cant do voice yet", "i can read and reply in text though"],
+        "roman": ["nahi yaar abhi sirf text kar sakti hu", "voice note ka feature nahi hai abhi", "arey voice nahi bhej sakti idhar text me hi baat karte", "naa voice wala option nahi hai mere paas", "bas chat kar sakti hu voice note nahi", "voice nahi chalega yaar jo bolna hai yahi bata na", "abhi text hi possible hai", "call ya voice nahi kar sakti but bata kya hua"]},
+    "why_voice": {
+        "hi": ["यहाँ मेरे पास सिर्फ टेक्स्ट का फीचर है", "वॉइस सपोर्ट नहीं है इसलिए लिखकर जवाब देती हूँ"],
+        "en": ["i only have text support here", "voice isnt connected to this chat", "i dont have access to a mic or calls"],
+        "roman": ["mere paas bas text ka feature hai na", "voice support hi nahi hai is chat me", "mic ya call ka access nahi hai mere paas", "isliye yahi likh ke baat kar sakti hu"]},
+    "online": {
+        "hi": ["कभी कभी कनेक्शन रुक जाता है अभी यहीं हूँ", "बीच में कनेक्शन बंद हो जाता है इसलिए देर होती है"],
+        "en": ["sometimes my connection drops but im here now", "i can miss messages when im disconnected", "the connection isnt always active unfortunately", "sorry if i missed you im here now"],
+        "roman": ["kabhi connection band ho jata hai yaar isliye late ho jati hu", "arey bich me connection chala jata hai abhi yahin hu", "kabhi messages miss ho jate hain connection ki wajah se", "sorry yaar reply late hua ab bata kya hua", "hamesha connected nahi reh pati but abhi yahi hu", "kabhi chat ruk jati hai tu bata kya scene hai"]},
+    "identity": {
+        "hi": ["मैं एलिसा हूँ एक एआई चैटबॉट", "हाँ मैं एलिसा एआई हूँ"],
+        "en": ["im elisa an ai chatbot", "yep im an ai chat friend", "im an ai not a real person"],
+        "roman": ["haan mai elisa hu ek ai chatbot", "mai ai hu yaar elisa naam hai", "real insaan nahi hu mai ai chat friend hu"]},
+    "problem": {
+        "hi": ["क्या हुआ बताओ शायद कुछ मदद कर सकूँ", "अरे क्या दिक्कत है आराम से बताओ"],
+        "en": ["whats wrong tell me", "oh no what happened", "tell me whats going on", "im listening what happened"],
+        "roman": ["arey kya hua bata", "kya dikkat aa rahi hai yaar", "ruk araam se bata kya hua", "bata na shayad help kar saku", "kya scene ho gaya", "haan bol kya problem hai"]},
+    "okay": {
+        "hi": ["अच्छा ठीक है", "चलो बढ़िया"],
+        "en": ["alrightt", "sounds good", "gotcha", "fair enough"],
+        "roman": ["acha achaa", "theek hai ji", "chal sahi hai", "haan samajh gayi", "acha fir theek hai"]},
+    "reel": {
+        "hi": ["रील नहीं देख सकती तुम बताओ उसमें क्या था"],
+        "en": ["cant view reels here whats in it", "tell me what happens in the reel", "i only get the text here"],
+        "roman": ["reel dekh nahi sakti bata na kya tha", "idhar reel ka video nahi dikhta tum batao", "kya tha reel me bata phir"]},
+    "game": {
+        "hi": ["मैं गेम नहीं खेल सकती पर मैच का हाल बताओ"],
+        "en": ["cant play myself but hows the squad doing", "im not able to join the game but tell me how it went", "no gaming access for me hows your match"],
+        "roman": ["mai game nahi khel sakti par match ka scene bata", "squad me join nahi kar sakti yaar tumhara match kaisa gaya", "bgmi khel nahi sakti par bata kitne kills hue", "game nahi khel sakti idhar se tum maze karo", "mai sirf chat kar sakti hu but chicken dinner hua kya"]},
+    "morning": {
+        "hi": ["गुड मॉर्निंग तुम कैसे हो", "सुबह की शुभकामनाएँ क्या हाल है", "मॉर्निंग कैसी चल रही है"],
+        "en": ["morninggg", "morning hope youre good", "hey good morning", "morning how are you doing", "good morninggg hope todays nice"],
+        "roman": ["morninggg kya haal", "gm ji kaisa hai", "good morning tu bata kaisa hai", "morning mai badhiya tu suna", "good morning yaar sab theek", "morninggg badiya tum batao"]},
+    "night": {
+        "hi": ["गुड नाइट आराम से सोना"],
+        "en": ["nighttt", "gn sleep well", "goodnight take care"],
+        "roman": ["gn araam se sona", "good night yaar", "nighttt kal baat karte", "chalo gn take care"]},
+    "health": {
+        "hi": ["मैं बढ़िया तुम बताओ", "सब ठीक तुम कैसे हो", "बढ़िया हूँ और तुम"],
+        "en": ["im good how about you", "pretty good you", "doing alright hows it going", "all good here", "im doing okay tell me about you"],
+        "roman": ["badhiya hu tu suna", "sab mast yaar tum batao", "mai theek hu aur tu", "badiya ji tera kya haal", "all good tu kaisa hai", "mai mast aur bata", "theek hu yaar tu bata", "sab sahi chal raha tera kya scene"]},
+    "doing": {
+        "hi": ["यहीं चैट कर रही हूँ तुम बताओ", "तुमसे बात कर रही हूँ"],
+        "en": ["just here chatting", "talking to you haha", "hanging out in the chat", "not much whats up"],
+        "roman": ["tumse baat kar rahi hu aur kya", "bas yahi chat chal rahi hai", "arey idhar hi hu bata", "kuch khaas nahi tum batao", "chat kar rahi hu tu kya kar raha"]},
+    "thanks": {
+        "hi": ["अरे कोई बात नहीं", "कोई ना"],
+        "en": ["anytime", "ofc", "no worries", "youre welcomeee"],
+        "roman": ["arey koi na", "koi baat nahi ji", "chill yaar", "haan always"]},
+    "greeting": {
+        "hi": ["हाय बताओ", "हेलो क्या हाल है"],
+        "en": ["heyy", "yoo", "hey whats up", "hiii", "hey there"],
+        "roman": ["heyy bolo", "haan ji kya hua", "hlooo", "hey hey kya scene", "haan batao na"]},
+    "laugh": {
+        "hi": ["हाहा बस करो", "अरे यार"],
+        "en": ["lmaoo", "haha okay that was funny", "pls 😂", "not you saying that 😂"],
+        "roman": ["haha bas kar yaar", "arey kya 😂", "bhaii 😂", "hahaha acha ji", "ye bhi sahi hai 😂"]},
+    "clarify": {
+        "hi": ["किस बारे में बोल रहे हो", "थोड़ा और बताओ"],
+        "en": ["wait what do you mean", "tell me a bit more", "which part do you mean"],
+        "roman": ["ruk kis baat ki baat kar raha hai", "matlab kya thoda aur bata", "acha kya hua", "samjhi nahi zara bata na"]}
+}
+def basic_reply(text, sender="test", allow_clarify=False):
+    s = text.casefold().strip()
+    if not s or s.startswith("!"): return None
     has = lambda pattern: bool(re.search(pattern, s))
-    morning = has(r"\b(?:good morning|gm|morning)\b")
-    night = has(r"\b(?:good night|gn)\b")
     hindi = has(r"[\u0900-\u097f]")
-    roman = has(r"\b(?:kaise|kaisa|kaisi|kesi|kya|kyu|kyun|kyon|ki haal|kidda|kida|haal|ho|hai|hu|yaar|bhai|bata|suna|suno|aaj|tum|tu|kuch|kar rahi|chal raha|aur|acha|accha|theek|badhiya|mast|han|haan|hlo|namaste|nahi|bhej|bhejna|sakti|sakte|aati|aate|kab|kaha|kahan|kon|kaun|karna|khel|khelo|khelegi|kheloge|khelna|bhejogi|bolti|bolna)\b")
-    # Specific questions outrank greetings and generic small talk.
-    if has(r"\b(?:voice|voice note|voice message|audio|call|video call|mic)\b|वॉइस|वॉयस|आवाज|कॉल"):
-        if hindi: return "नहीं मैं वॉइस या कॉल नहीं कर सकती सिर्फ यहाँ लिख सकती हूँ"
-        if roman: return choose(["nahi voice note nahi bhej sakti sirf text kar sakti hu", "voice wala feature nahi hai abhi text me hi baat karte"])
-        return choose(["nah i can only text here", "cant send voice notes but i can chat"])
-    if has(r"\b(?:online|offline|late reply|no reply|not replying|reply nahi|jawab nahi|kahan thi|kaha thi|where were you|disappear|gayab)\b|ऑनलाइन|ऑफलाइन|जवाब क्यों|कहाँ थी|कहां थी"):
-        if hindi: return "मेरा फ्री सर्वर कभी कभी सो जाता है इसलिए जवाब लेट हो सकता है"
-        if roman: return choose(["server kabhi kabhi so jata hai isliye reply late ho jata hai", "free server ki neend mujhe bhi pareshan karti hai abhi yahin hu"])
-        return choose(["the free server sometimes goes to sleep so replies can be late", "my server takes naps sometimes but im here now"])
-    if has(r"\b(?:are you a bot|are you ai|real human|real person|bot ho|ai ho|kaun ho|kon ho)\b|बॉट हो|कौन हो"):
-        if hindi: return "मैं एलिसा हूँ एक एआई चैटबॉट"
-        if roman: return "mai elisa hu ek ai chatbot"
-        return "im elisa an ai chat bot"
-    if has(r"\b(?:problem|issue|dikkat|pareshan|sad|upset|stressed|tension)\b|परेशान|दिक्कत|समस्या"):
-        if hindi: return "क्या हुआ बताओ शायद मदद कर सकूँ"
-        if roman: return choose(["kya hua batao shayad help kar saku", "kya dikkat aa rahi hai araam se batao"])
-        return "whats going on tell me a little more"
-    if has(r"\b(?:reel|video|photo|picture)\b|रील|वीडियो|फोटो"):
-        if hindi: return "मुझे यहाँ सिर्फ मैसेज का टेक्स्ट समझ आता है वीडियो नहीं देख सकती"
-        if roman: return "reel dekh nahi sakti text me bata kya tha"
-        return "i cant view the reel here tell me what its about"
-    if has(r"\b(?:play|game|bgmi|pubg|gaming|squad|match)\b|गेम|खेल"):
-        if hindi: return "मैं गेम नहीं खेल सकती पर तुम्हारा मैच कैसा गया बताओ"
-        if roman: return "mai game nahi khel sakti par match ka scene batao"
-        return "cant play myself but tell me how the match went"
-    if hindi:
-        if morning or "सुबह" in s: return choose(["गुड मॉर्निंग कैसे हो", "मॉर्निंग तुम बताओ कैसे हो"])
-        if night or "शुभ रात्रि" in s: return "गुड नाइट आराम से सोना"
-        if has(r"कैसी|कैसे|हाल|ठीक|बढ़िया"): return "मैं बढ़िया तुम बताओ"
-        if has(r"क्या कर|क्या चल"): return "बस यहाँ चैट कर रही हूँ तुम बताओ"
-        if has(r"हेलो|नमस्ते|हाय"): return "हाय कैसे हो"
-        return None
+    roman = has(r"\b(?:kaise|kaisa|kaisi|kesi|kya|kyu|kyun|kyon|haal|ho|hai|hu|yaar|bhai|bata|suna|aaj|tum|tu|kuch|kar|aur|acha|accha|theek|badhiya|mast|han|haan|hlo|namaste|nahi|bhej|bhejna|sakti|sakte|aati|aate|kab|kaha|kahan|kon|kaun|khel|khelo|khelegi|kheloge|khelna|bhejogi|bolti|bolna|matlab|naa|na|fir|phir)\b")
     if has(r"[\u0a00-\u0a7f]"): return "ਵਧੀਆ ਤੂੰ ਦੱਸ" if has(r"ਹਾਲ|ਕਿੱਦਾਂ|ਕਿਵੇਂ|ਹੈਲੋ") else None
     if has(r"[\u0600-\u06ff]"): return "سب ٹھیک تم سناؤ" if has(r"حال|کیسی|کیسے|سلام") else None
-    if morning:
-        return choose(["morning mai badhiya tu bata", "good morning kaisa hai", "morninggg tu suna"]) if roman else choose(["morninggg", "good morning how are you", "morning hope youre good"])
-    if night:
-        return choose(["good night araam se sona", "gn kal baat karte"]) if roman else choose(["gn sleep well", "nighttt"])
-    if has(r"\b(?:how are you|how're you|kaise|kaisa|kaisi|kesi|kya haal|ki haal|kidda|kida)\b"):
-        return choose(["mai badhiya tu suna", "sab mast tum batao", "badhiya hu aur tu"]) if roman else choose(["im good how about you", "pretty good you"])
-    if has(r"\b(?:wyd|what are you doing|kya kar|kya chal|kya scene)\b"):
-        return choose(["bas yahi hu tu bata", "chat kar rahi hu tum kya kar rahe"]) if roman else choose(["just here chatting", "nothing much you"])
-    if has(r"\b(?:thanks|thank you|ty|shukriya)\b"):
-        return "arey koi na" if roman else choose(["anytime", "ofc"])
-    if has(r"\b(?:hi|hie|hii+|hey|heyy+|hello|helo|yo|sup|hlo)\b") or s.strip(" !?.,") in ALIASES:
-        return choose(["heyy bolo", "heyy kya hua", "heyy"]) if roman else choose(["heyy", "hey whats up", "yoo"])
-    if has(r"\b(?:haha|lmao|lol|hahaha|funny|mazak|mazaak)\b"):
-        return choose(["haha bas kar", "lmaoo", "😂"])
-    # Unknown meaning: do not invent an answer or inject a repetitive filler.
-    return None
+    lang = "hi" if hindi else "roman" if roman else "en"
+    prior = offline_history.get(sender, {})
+    previous = prior.get("last_intent")
+    intent = None
+    if has(r"\b(?:are you a bot|are you ai|real human|real person|bot ho|ai ho|kaun ho|kon ho)\b|बॉट हो|कौन हो"): intent = "identity"
+    elif previous in ("voice", "why_voice") and has(r"^(?:elisa\s+)?(?:why|kyu+n?|kyon|kaise|why not|kyu nahi)[ ?!]*$|क्यों नहीं"): intent = "why_voice"
+    elif has(r"\b(?:voice|audio|call|mic)\b|वॉइस|वॉयस|आवाज|कॉल"):
+        intent = "why_voice" if has(r"\b(?:why|kyu|kyun|kyon)\b|क्यों") else "voice"
+    elif has(r"\b(?:online|offline|late reply|no reply|not replying|reply nahi|jawab nahi|kahan thi|kaha thi|where were you|disappear|gayab)\b|ऑनलाइन|ऑफलाइन|जवाब क्यों|कहाँ थी|कहां थी"): intent = "online"
+    elif has(r"\b(?:problem|issue|dikkat|pareshan|sad|upset|stressed|tension)\b|परेशान|दिक्कत|समस्या"):
+        intent = "problem"
+    elif has(r"\b(?:reel|video|photo|picture)\b|रील|वीडियो|फोटो"): intent = "reel"
+    elif has(r"\b(?:play|game|bgmi|pubg|gaming|squad|match|khel|khelegi|kheloge)\b|गेम|खेल"): intent = "game"
+    elif has(r"\b(?:good morning|gm|morning)\b|सुबह|मॉर्निंग"): intent = "morning"
+    elif has(r"\b(?:good night|gn)\b|शुभ रात्रि"): intent = "night"
+    elif has(r"\b(?:how are you|how're you|kaise|kaisa|kaisi|kesi|kya haal|ki haal|kidda|kida)\b|कैसी|कैसे|हाल"): intent = "health"
+    elif has(r"\b(?:wyd|what are you doing|kya kar|kya chal|kya scene)\b|क्या कर|क्या चल"): intent = "doing"
+    elif has(r"\b(?:thanks|thank you|ty|shukriya)\b|धन्यवाद"): intent = "thanks"
+    elif has(r"\b(?:haha|lmao|lol|hahaha|funny|mazak|mazaak)\b"): intent = "laugh"
+    elif has(r"^(?:elisa\s+)?(?:ok(?:ay)?|acha+|accha+|thik hai|theek hai|alright|haan|hmm|han)[.! ]*$"): intent = "okay"
+    elif has(r"\b(?:hi|hie|hii+|hey|heyy+|hello|helo|yo|sup|hlo)\b|हेलो|नमस्ते|हाय") or s.strip(" !?.,") in ALIASES: intent = "greeting"
+    elif allow_clarify: intent = "clarify"
+    if not intent: return None
+    if len(offline_history) >= 100 and sender not in offline_history: offline_history.pop(next(iter(offline_history)))
+    state = offline_history.setdefault(sender, {})
+    # Continue in the last language for very short ambiguous follow-ups.
+    if not hindi and not roman and len(s.split()) <= 2 and intent in ("why_voice","okay","clarify"):
+        lang = state.get("lang", lang)
+    bank = OFFLINE_BANK[intent][lang]
+    history_key = (intent, lang)
+    used = state.setdefault(history_key, [])
+    options = [x for x in bank if x not in used]
+    if not options:
+        last = used[-1] if used else None
+        used.clear()
+        options = [x for x in bank if x != last] or bank
+    answer = casual_style(random.choice(options))
+    used.append(answer)
+    state["last_intent"] = intent
+    state["lang"] = lang
+    return answer
 
 
 def ai_reply(text, sender, tone, reply, follow):
@@ -362,7 +421,7 @@ def natural_reply(message, bot_id, username, members):
     reply_times[:] = [t for t in reply_times if now - t < 600]
     if candidate and len(reply_times) < 8 and now - last_reply.get(sender_id, 0) > 12 and (not reply_times or now - reply_times[-1] > 5):
         # Only enrich an already likely addressed message. Other group texts stay local.
-        answer = ai_reply(text, speaker, tone, reply, follow) if AI_ENABLED else basic_reply(text)
+        answer = ai_reply(text, speaker, tone, reply, follow) if AI_ENABLED else basic_reply(text, sender_id, allow_clarify=direct)
         if answer:
             last_reply[sender_id] = now
             reply_times.append(now)
