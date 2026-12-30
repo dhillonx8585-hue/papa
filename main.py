@@ -204,7 +204,8 @@ def basic_reply(text):
     if re.search(r"[\u0900-\u097f]", s): return "हाँ, बोलो! क्या चल रहा है?"
     if re.search(r"[\u0a00-\u0a7f]", s): return "ਹਾਂ ਜੀ, ਦੱਸੋ ਕੀ ਹਾਲ ਆ?"
     if re.search(r"[\u0600-\u06ff]", s): return "ہاں جی، بتاؤ کیا حال ہے؟"
-    if re.search(r"\b(?:hi|hey|hello|yo|sup)\b", s): return "Hey! what's up?"
+    if re.search(r"\b(?:hi|hie|hii+|hey|heyy+|hello|helo|yo|sup)\b", s): return "Heyy, what's up?"
+    if s.strip(" !?.,") in ALIASES: return "Heyy, what's up?"
     return "I'm here! tell me a bit more."
 
 def ai_reply(text, sender, tone, reply, follow):
@@ -410,17 +411,17 @@ def start_bot():
                     continue
                 command = (message.text or "").strip().lower()
                 if command == "!ping":
-                    cl.direct_send("Pong! Elisa (AI) is online.", thread_ids=[thread_id])
-                    print("Ping reply sent", flush=True)
+                    continue
                 elif command == "!help":
-                    cl.direct_send("Elisa (AI): !ping, !help, !ai-off, !ai-on. Say Elisa or reply to me. Morning greetings: !morning-on / !morning-off (where enabled).", thread_ids=[thread_id])
+                    cl.direct_send("Elisa (AI): !help, !ai-off, !ai-on. Say Elisa or reply to me. Morning greetings: !morning-on / !morning-off (where enabled).", thread_ids=[thread_id])
                 else:
                     response = morning_reply(message, members)
                     if response is None:
                         response = natural_reply(message, str(cl.user_id), username, members)
                     if response:
                         cl.direct_send(response, thread_ids=[thread_id], reply_to_message=message)
-            time.sleep(60)
+                        print("Group chat reply sent", flush=True)
+            time.sleep(30)
     except Exception as error:
         status = "Connection failed - owner can restart login"
         print("Instagram error:", type(error).__name__, flush=True)
