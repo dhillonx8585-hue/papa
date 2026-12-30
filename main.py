@@ -7,6 +7,8 @@ import re
 import html
 import logging
 import contextlib
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from urllib.parse import parse_qs
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from instagrapi import Client
@@ -174,6 +176,9 @@ api_times = []
 seen_ids = set()
 seen_order = []
 opt_out = set()
+MORNING_USER = os.getenv("IG_MORNING_USER", "").strip().lstrip("@").casefold()
+morning_enabled = set()
+morning_last_date = {}
 
 def clean_text(s):
     s = str(s or "")[:500]
@@ -235,6 +240,34 @@ def ai_reply(text, sender, tone, reply, follow):
     except Exception as error:
         print("AI unavailable:", type(error).__name__, getattr(error, "code", ""), flush=True)
     return None
+
+def morning_reply(message, members, now=None):
+    # Opt-in from the intended recipient, no presence or activity tracking.
+    sender = str(message.user_id or "")
+    handle = members.get(sender, {}).get("username", "").casefold()
+    text = str(message.text or "").strip()
+    if not MORNING_USER or handle != MORNING_USER:
+        return None
+    command = text.casefold()
+    if command == "!morning-off" or command == "!ai-off":
+        morning_enabled.discard(sender)
+        if command == "!morning-off":
+            return "Got it, no more morning greetings."
+        return None
+    if command == "!morning-on":
+        if sender in opt_out:
+            return "Please enable chat first with !ai-on."
+        morning_enabled.add(sender)
+        return "Done, I'll say good morning when you chat in the morning."
+    if sender not in morning_enabled or sender in opt_out or not text or text.startswith("!"):
+        return None
+    now = now or datetime.now(ZoneInfo("Asia/Kolkata"))
+    today = now.date()
+    if not 6 <= now.hour < 11 or morning_last_date.get(sender) == today:
+        return None
+    morning_last_date[sender] = today
+    return "Morninggg! hope you have a good day 🤍"
+
 
 def natural_reply(message, bot_id, username, members):
     global last_sender
@@ -380,9 +413,11 @@ def start_bot():
                     cl.direct_send("Pong! Elisa (AI) is online.", thread_ids=[thread_id])
                     print("Ping reply sent", flush=True)
                 elif command == "!help":
-                    cl.direct_send("Elisa (AI): !ping, !help, !ai-off, !ai-on. Say Elisa or reply to me.", thread_ids=[thread_id])
+                    cl.direct_send("Elisa (AI): !ping, !help, !ai-off, !ai-on. Say Elisa or reply to me. Morning greetings: !morning-on / !morning-off (where enabled).", thread_ids=[thread_id])
                 else:
-                    response = natural_reply(message, str(cl.user_id), username, members)
+                    response = morning_reply(message, members)
+                    if response is None:
+                        response = natural_reply(message, str(cl.user_id), username, members)
                     if response:
                         cl.direct_send(response, thread_ids=[thread_id], reply_to_message=message)
             time.sleep(60)
