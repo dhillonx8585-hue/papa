@@ -203,28 +203,61 @@ def casual_style(text):
 def basic_reply(text):
     s = text.casefold()
     choose = random.choice
-    morning = bool(re.search(r"\b(?:good morning|gm|morning)\b", s))
-    night = bool(re.search(r"\b(?:good night|gn)\b", s))
-    if re.search(r"[\u0900-\u097f]", s):
-        if morning or "सुबह" in s: return choose(["गुड मॉर्निंग यार", "मॉर्निंग कैसे हो"])
+    has = lambda pattern: bool(re.search(pattern, s))
+    morning = has(r"\b(?:good morning|gm|morning)\b")
+    night = has(r"\b(?:good night|gn)\b")
+    hindi = has(r"[\u0900-\u097f]")
+    roman = has(r"\b(?:kaise|kaisa|kaisi|kesi|kya|kyu|kyun|kyon|ki haal|kidda|kida|haal|ho|hai|hu|yaar|bhai|bata|suna|suno|aaj|tum|tu|kuch|kar rahi|chal raha|aur|acha|accha|theek|badhiya|mast|han|haan|hlo|namaste|nahi|bhej|bhejna|sakti|sakte|aati|aate|kab|kaha|kahan|kon|kaun|karna|khel|khelo|khelegi|kheloge|khelna|bhejogi|bolti|bolna)\b")
+    # Specific questions outrank greetings and generic small talk.
+    if has(r"\b(?:voice|voice note|voice message|audio|call|video call|mic)\b|वॉइस|वॉयस|आवाज|कॉल"):
+        if hindi: return "नहीं मैं वॉइस या कॉल नहीं कर सकती सिर्फ यहाँ लिख सकती हूँ"
+        if roman: return choose(["nahi voice note nahi bhej sakti sirf text kar sakti hu", "voice wala feature nahi hai abhi text me hi baat karte"])
+        return choose(["nah i can only text here", "cant send voice notes but i can chat"])
+    if has(r"\b(?:online|offline|late reply|no reply|not replying|reply nahi|jawab nahi|kahan thi|kaha thi|where were you|disappear|gayab)\b|ऑनलाइन|ऑफलाइन|जवाब क्यों|कहाँ थी|कहां थी"):
+        if hindi: return "मेरा फ्री सर्वर कभी कभी सो जाता है इसलिए जवाब लेट हो सकता है"
+        if roman: return choose(["server kabhi kabhi so jata hai isliye reply late ho jata hai", "free server ki neend mujhe bhi pareshan karti hai abhi yahin hu"])
+        return choose(["the free server sometimes goes to sleep so replies can be late", "my server takes naps sometimes but im here now"])
+    if has(r"\b(?:are you a bot|are you ai|real human|real person|bot ho|ai ho|kaun ho|kon ho)\b|बॉट हो|कौन हो"):
+        if hindi: return "मैं एलिसा हूँ एक एआई चैटबॉट"
+        if roman: return "mai elisa hu ek ai chatbot"
+        return "im elisa an ai chat bot"
+    if has(r"\b(?:problem|issue|dikkat|pareshan|sad|upset|stressed|tension)\b|परेशान|दिक्कत|समस्या"):
+        if hindi: return "क्या हुआ बताओ शायद मदद कर सकूँ"
+        if roman: return choose(["kya hua batao shayad help kar saku", "kya dikkat aa rahi hai araam se batao"])
+        return "whats going on tell me a little more"
+    if has(r"\b(?:reel|video|photo|picture)\b|रील|वीडियो|फोटो"):
+        if hindi: return "मुझे यहाँ सिर्फ मैसेज का टेक्स्ट समझ आता है वीडियो नहीं देख सकती"
+        if roman: return "reel dekh nahi sakti text me bata kya tha"
+        return "i cant view the reel here tell me what its about"
+    if has(r"\b(?:play|game|bgmi|pubg|gaming|squad|match)\b|गेम|खेल"):
+        if hindi: return "मैं गेम नहीं खेल सकती पर तुम्हारा मैच कैसा गया बताओ"
+        if roman: return "mai game nahi khel sakti par match ka scene batao"
+        return "cant play myself but tell me how the match went"
+    if hindi:
+        if morning or "सुबह" in s: return choose(["गुड मॉर्निंग कैसे हो", "मॉर्निंग तुम बताओ कैसे हो"])
         if night or "शुभ रात्रि" in s: return "गुड नाइट आराम से सोना"
-        return choose(["मैं बढ़िया तुम बताओ", "हाँ बोलो क्या चल रहा है", "सब बढ़िया यार"])
-    if re.search(r"[\u0a00-\u0a7f]", s): return choose(["ਵਧੀਆ ਤੂੰ ਦੱਸ", "ਹਾਂ ਜੀ ਕੀ ਹਾਲ ਆ"])
-    if re.search(r"[\u0600-\u06ff]", s): return choose(["ہاں بتاؤ کیا حال ہے", "سب ٹھیک تم سناؤ"])
-    roman = bool(re.search(r"\b(?:kaise|kaisa|kaisi|kesi|kya|ki haal|kidda|kida|haal|ho|hai|yaar|bhai|bata|suna|suno|aaj|tum|tu|kuch|kar rahi|chal raha|aur|acha|accha|theek|badhiya|mast|han|haan|hlo|namaste)\b", s))
+        if has(r"कैसी|कैसे|हाल|ठीक|बढ़िया"): return "मैं बढ़िया तुम बताओ"
+        if has(r"क्या कर|क्या चल"): return "बस यहाँ चैट कर रही हूँ तुम बताओ"
+        if has(r"हेलो|नमस्ते|हाय"): return "हाय कैसे हो"
+        return None
+    if has(r"[\u0a00-\u0a7f]"): return "ਵਧੀਆ ਤੂੰ ਦੱਸ" if has(r"ਹਾਲ|ਕਿੱਦਾਂ|ਕਿਵੇਂ|ਹੈਲੋ") else None
+    if has(r"[\u0600-\u06ff]"): return "سب ٹھیک تم سناؤ" if has(r"حال|کیسی|کیسے|سلام") else None
     if morning:
-        return choose(["morning yaar mai badhiya tu bata", "good morning yaar kaisa hai", "morninggg tu suna"]) if roman else choose(["morninggg", "good morning how are you", "morning hope youre good"])
+        return choose(["morning mai badhiya tu bata", "good morning kaisa hai", "morninggg tu suna"]) if roman else choose(["morninggg", "good morning how are you", "morning hope youre good"])
     if night:
-        return choose(["good night yaar araam se sona", "gn kal baat karte"]) if roman else choose(["gn sleep well", "nighttt"])
-    if re.search(r"\b(?:how are you|how're you|kaise|kaisa|kaisi|kesi|kya haal|ki haal|kidda|kida)\b", s):
-        return choose(["mai badhiya tu suna", "sab mast yaar tum batao", "badhiya hu aur tu"]) if roman else choose(["im good how about you", "pretty good you"])
-    if re.search(r"\b(?:wyd|what are you doing|kya kar|kya chal|kya scene)\b", s):
-        return choose(["bas yahi hu tu bata", "kuch khaas nahi yaar suna"]) if roman else choose(["just here chatting", "nothing much you"])
-    if re.search(r"\b(?:thanks|thank you|ty|shukriya)\b", s):
+        return choose(["good night araam se sona", "gn kal baat karte"]) if roman else choose(["gn sleep well", "nighttt"])
+    if has(r"\b(?:how are you|how're you|kaise|kaisa|kaisi|kesi|kya haal|ki haal|kidda|kida)\b"):
+        return choose(["mai badhiya tu suna", "sab mast tum batao", "badhiya hu aur tu"]) if roman else choose(["im good how about you", "pretty good you"])
+    if has(r"\b(?:wyd|what are you doing|kya kar|kya chal|kya scene)\b"):
+        return choose(["bas yahi hu tu bata", "chat kar rahi hu tum kya kar rahe"]) if roman else choose(["just here chatting", "nothing much you"])
+    if has(r"\b(?:thanks|thank you|ty|shukriya)\b"):
         return "arey koi na" if roman else choose(["anytime", "ofc"])
-    if re.search(r"\b(?:hi|hie|hii+|hey|heyy+|hello|helo|yo|sup|hlo)\b", s) or s.strip(" !?.,") in ALIASES:
-        return choose(["heyy bolo", "haan yaar kya hua", "heyy"]) if roman else choose(["heyy", "hey whats up", "yoo"])
-    return choose(["haan bolo yaar", "acha phir", "haan tu bata"]) if roman else choose(["yeah tell me", "ohh go on", "im here"])
+    if has(r"\b(?:hi|hie|hii+|hey|heyy+|hello|helo|yo|sup|hlo)\b") or s.strip(" !?.,") in ALIASES:
+        return choose(["heyy bolo", "heyy kya hua", "heyy"]) if roman else choose(["heyy", "hey whats up", "yoo"])
+    if has(r"\b(?:haha|lmao|lol|hahaha|funny|mazak|mazaak)\b"):
+        return choose(["haha bas kar", "lmaoo", "😂"])
+    # Unknown meaning: do not invent an answer or inject a repetitive filler.
+    return None
 
 
 def ai_reply(text, sender, tone, reply, follow):
@@ -313,7 +346,13 @@ def natural_reply(message, bot_id, username, members):
     reply_obj = getattr(message, "reply", None)
     reply = bool(reply_obj and str(getattr(reply_obj, "user_id", "")) == bot_id)
     follow = last_sender == sender_id and now - last_reply.get(sender_id, 0) < 150
-    candidate = addressed(text, username, reply, follow)
+    direct = addressed(text, username, reply, False)
+    other_mention = any(
+        info.get("username") and info["username"] != username.casefold()
+        and re.search(r"(?<![\w.])@" + re.escape(info["username"]) + r"(?![\w.])", text.casefold())
+        for info in members.values()
+    )
+    candidate = direct or (follow and not other_mention)
     last_sender = sender_id
     speaker = "friend-" + str(members.get(sender_id, {}).get("index", 0))
     handle = members.get(sender_id, {}).get("username", "")
